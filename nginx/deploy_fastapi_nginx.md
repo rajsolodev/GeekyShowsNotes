@@ -8,7 +8,6 @@ Example:- ssh -p 1034 raj@216.32.44.12
 ```sh
 nginx -v
 python --version  OR python3 --version
-pip --version OR pip3 --version
 - SQLite is Included with Python
   python -c "import sqlite3; print(sqlite3.sqlite_version)"
 git --version
@@ -18,6 +17,7 @@ uv --version
 - Install Software (If required)
 ```sh
 sudo apt update
+sudo apt upgrade
 sudo apt install nginx
 sudo apt install python OR sudo apt install python3
 sudo apt install git
@@ -28,9 +28,14 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 ```sh
 sudo service nginx status
 ```
-- Verify Web Server Ports are Open and Allowed through Firewall
+- Verify Web Server Ports are Open and Allowed through Firewall (If not then allow them)
 ```sh
 sudo ufw status verbose
+sudo ufw allow ssh
+sudo ufw allow www
+sudo ufw allow https
+sudo ufw enable
+
 ```
 - Exit from Remote Server
 ```sh
@@ -72,7 +77,7 @@ exit
       - Make Connection between Remote Server and Github Repo via SSH Key
       - Generate SSH Keys
       ```sh
-      ssh-keygen -f ~/.ssh/backend_ed25519 -t ed25519 -C "your_email@example.com"
+      ssh-keygen -f ~/.ssh/backend_ed25519 -t ed25519 -C "backend_github"
       ```
       - If Permission Denied then Own .ssh then try again to Generate SSH Keys
       ```sh
@@ -90,8 +95,8 @@ exit
       - Create SSH Config File inside .ssh folder then config host
         ```sh 
         cd ~/.ssh
-        touch config
-        nano config
+        sudo touch config
+        sudo nano config
         ```
         - Copy Paste below code inside config file
           ```sh
@@ -107,6 +112,11 @@ exit
       Syntax:- git clone ssh_repo_path
       Example:- git clone git@backend:rajsolodev/backend.git
       ```
+- Copy .envexample to .env then change values (if needed)
+```sh
+cd ~/backend
+cp .envexample .env
+```
 - Install Dependencies
 ```sh
 cd ~/backend
@@ -207,7 +217,7 @@ sudo systemctl daemon-reload
 sudo systemctl restart backend.gunicorn
 ```
 
-- Create Database and User
+- Create Database and Role
 ```sh
 sudo -u postgres psql
 CREATE USER raj WITH PASSWORD 'YOUR_STRONG_PASSWORD';
@@ -223,7 +233,6 @@ PGPASSWORD='YOUR_STRONG_PASSWORD' psql -h 127.0.0.1 -U raj -d sotenodb -c "SELEC
 ```sh
 cd ~/backend
 uv run alembic upgrade head
-
 ```
 - Restart Gunicorn (You may need to restart everytime you make change in your project code)
 ```sh
