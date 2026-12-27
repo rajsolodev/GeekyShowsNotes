@@ -1,7 +1,4 @@
 ### How to Point Domain and Deploy FastAPI Project using Github on Uvicorn & Nginx Remote Server or VPS
-#### What is Uvicorn ?
-###### From a FastAPI deployment perspective, Uvicorn is the ASGI server responsible for running your FastAPI application in a production environment. Once your application is developed, Uvicorn starts the server, listens for incoming HTTP requests, handles asynchronous communication, and forwards requests to FastAPI for processing. In production, it is commonly run with multiple worker processes behind a reverse proxy such as Nginx to handle concurrent requests efficiently and improve application availability.
-#
 - Get Access to Remote Server via SSH
 ```sh
 Syntax:- ssh -p PORT USERNAME@HOSTIP
@@ -20,12 +17,12 @@ uv --version
 ```
 - Install Software (If required)
 ```sh
+sudo apt update
 sudo apt install nginx
 sudo apt install python OR sudo apt install python3
-sudo apt install python3-pip
 sudo apt install git
 sudo apt install postgresql postgresql-contrib
-pip install uv
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 - Verify Nginx is Active and Running
 ```sh
@@ -57,18 +54,16 @@ exit
       - Copy Zip File from Local Windows Machine to Linux Remote Server
       ```sh
       Syntax:- scp -P Remote_Server_Port Source_File_Path Destination_Path
-      Example:- scp -P 1034 miniblog.zip raj@216.32.44.12:
+      Example:- scp -P 1034 backend.zip raj@216.32.44.12:
       ```
       - Copied Successfully
       - Get Access to Remote Server via SSH
       ```sh
-      Syntax:- ssh -p PORT USERNAME@HOSTIP
-      Example:- ssh -p 1034 raj@216.32.44.12
+      ssh -p 1034 raj@216.32.44.12
       ```
       - Unzip the Copied Project Zip File
       ```sh
-      Syntax:- unzip zip_file_name
-      Example:- unzip miniblog.zip
+      unzip backend.zip
       ```
       
   2. Using Github (Recommended)
@@ -77,7 +72,7 @@ exit
       - Make Connection between Remote Server and Github Repo via SSH Key
       - Generate SSH Keys
       ```sh
-      Syntax:- ssh-keygen -f ~/.ssh/file_name -t ed25519 -C "your_email@example.com"
+      ssh-keygen -f ~/.ssh/backend_ed25519 -t ed25519 -C "your_email@example.com"
       ```
       - If Permission Denied then Own .ssh then try again to Generate SSH Keys
       ```sh
@@ -94,190 +89,109 @@ exit
       - Click on Add Deploy Key Button and Paste Remote Server's Copied SSH Public Key then Click on Add Key
       - Create SSH Config File inside .ssh folder then config host
         ```sh 
+        cd ~/.ssh
         touch config
         nano config
         ```
         - Copy Paste below code inside config file
           ```sh
-          Host unique_name
+          Host backend
             HostName github.com
-            User your_github_user_name
-            IdentityFile ~/.ssh/file_name
+            User rajsolodev
+            IdentityFile ~/.ssh/backend_ed25519
             IdentitiesOnly yes
           ```
-          Note:- Change .ssh/file_name with your own .ssh/file_name which you created using ssh-keygen (pvt key not public)
-          - Verify the Github Connection using your config ``` ssh -T git@unique_name ```
+          - Verify the Github Connection using your config ``` ssh -T git@backend ```
       - Clone Project from your github Repo using SSH Path It requires to setup SSH Key on Github
       ```sh
       Syntax:- git clone ssh_repo_path
-      Example:- git clone git@unique_name:rajsolodev/miniblog.git
+      Example:- git clone git@backend:rajsolodev/backend.git
       ```
 - Install Dependencies
 ```sh
-cd ~/project_folder_name
-uv sync
+cd ~/backend
+uv sync --frozen --no-dev
 ```
-- Create System Socket File for Gunicorn
+- Install Gunicorn
 ```sh
-Syntax:- sudo nano /etc/systemd/system/your_domain.gunicorn.socket
-Example:- sudo nano /etc/systemd/system/sonamkumari.com.gunicorn.socket
-```
-- Write below code inside sonamkumari.com.gunicorn.socket File
-```sh
-Syntax:- 
-[Unit]
-Description=your_domain.gunicorn socket
-
-[Socket]
-ListenStream=/run/your_domain.gunicorn.sock
-
-[Install]
-WantedBy=sockets.target
-
-Example:- 
-[Unit]
-Description=sonamkumari.com.gunicorn socket
-
-[Socket]
-ListenStream=/run/sonamkumari.com.gunicorn.sock
-
-[Install]
-WantedBy=sockets.target
+cd ~/backend
+uv add gunicorn
 ```
 - Create System Service File for Gunicorn
 ```sh
-Syntax:- sudo nano /etc/systemd/system/your_domain.gunicorn.service
-Example:- sudo nano /etc/systemd/system/sonamkumari.com.gunicorn.service
+sudo nano /etc/systemd/system/backend.gunicorn.service
 ```
-- Write below code inside sonamkumari.com.gunicorn.service File
+- Write below code inside backend.gunicorn.service File
 ```sh
-Syntax:-
 [Unit]
-Description=your_domain.gunicorn daemon
-Requires=your_domain.gunicorn.socket
-After=network.target
-
-[Service]
-User=username
-Group=groupname
-WorkingDirectory=/home/username/project_folder_name
-ExecStart=/home/username/project_folder_name/virtual_env_name/bin/gunicorn \
-          --access-logfile - \
-          --workers 3 \
-          --bind unix:/run/your_domain.gunicorn.sock \
-          inner_project_folder_name.wsgi:application
-
-[Install]
-WantedBy=multi-user.target
-
-Example:-
-[Unit]
-Description=sonamkumari.com.gunicorn daemon
-Requires=sonamkumari.com.gunicorn.socket
+Description=Gunicorn instance to serve backend FastAPI App
 After=network.target
 
 [Service]
 User=raj
-Group=raj
-WorkingDirectory=/home/raj/miniblog
-ExecStart=/home/raj/miniblog/mb/bin/gunicorn \
-          --access-logfile - \
-          --workers 3 \
-          --bind unix:/run/sonamkumari.com.gunicorn.sock \
-          miniblog.wsgi:application
+Group=www-data
+WorkingDirectory=/home/raj/backend
+Environment="PATH=/home/raj/backend/.venv/bin:/home/raj/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="PYTHONUNBUFFERED=1"
+ExecStart=/home/raj/backend/.venv/bin/gunicorn app.main:app \
+    --workers 4 \
+    --worker-class uvicorn_worker.UvicornWorker \
+    --bind 127.0.0.1:8000 \
+    --access-logfile - \
+    --error-logfile -
+Restart=always
+RestartSec=3
 
 [Install]
 WantedBy=multi-user.target
 ```
-- Start Gunicorn Socket and Service
+- Start Gunicorn Service
 ```sh
-Syntax:- sudo systemctl start your_domain.gunicorn.socket
-Example:- sudo systemctl start sonamkumari.com.gunicorn.socket
-
-Syntax:- sudo systemctl start your_domain.gunicorn.service
-Example:- sudo systemctl start sonamkumari.com.gunicorn.service
+sudo systemctl start backend.gunicorn.service
 ```
-- Enable Gunicorn Socket and Service
+- Enable Gunicorn Service
 ```sh
-Syntax:- sudo systemctl enable your_domain.gunicorn.socket
-Example:- sudo systemctl enable sonamkumari.com.gunicorn.socket
-
-Syntax:- sudo systemctl enable your_domain.gunicorn.service
-Example:- sudo systemctl enable sonamkumari.com.gunicorn.service
+sudo systemctl enable backend.gunicorn.service
 ```
 - Check Gunicorn Status
 ```sh
-sudo systemctl status sonamkumari.com.gunicorn.socket
-sudo systemctl status sonamkumari.com.gunicorn.service
+sudo systemctl status backend.gunicorn.service
 ```
 - Restart Gunicorn (You may need to restart everytime you make change in your project code)
 ```sh
 sudo systemctl daemon-reload
-sudo systemctl restart sonamkumari.com.gunicorn
+sudo systemctl restart backend.gunicorn
 ```
 - Create Virtual Host File
 ```sh
-Syntax:- sudo nano /etc/nginx/sites-available/your_domain
-Example:- sudo nano /etc/nginx/sites-available/sonamkumari.com
+sudo nano /etc/nginx/sites-available/backend
 ```
 - Write following Code in Virtual Host File
 ```sh
-Syntax:-
-server{
+# Redirect www to non-www
+server {
     listen 80;
-    listen [::]:80;
-    
-    server_name your_domain www.your_domain;
-    
-    location = /favicon.ico { access_log off; log_not_found off; }
-    
-    location / {
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_pass http://unix:/run/your_domain.gunicorn.sock;
-    }
-    
-    location  /static/ {
-        root /var/www/project_folder_name;
-    }
-
-    location  /media/ {
-        root /var/www/project_folder_name;
-    }
+    server_name www.example.com;
+    return 301 $scheme://example.com$request_uri;
 }
 
-Example:-
-server{
+# Main FastAPI App
+server {
     listen 80;
-    listen [::]:80;
-
-    server_name sonamkumari.com www.sonamkumari.com;
-
-    location = /favicon.ico { access_log off; log_not_found off; }
+    server_name example.com;
 
     location / {
-        proxy_set_header Host $http_host;
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_pass http://unix:/run/sonamkumari.com.gunicorn.sock;
-    }
-
-    location  /static/ {
-        root /var/www/miniblog;
-    }
-
-    location  /media/ {
-        root /var/www/miniblog;
     }
 }
 ```
 - Enable Virtual Host or Create Symbolic Link of Virtual Host File
 ```sh
-Syntax:- sudo ln -s /etc/nginx/sites-available/virtual_host_file /etc/nginx/sites-enabled/virtual_host_file
-Example:- sudo ln -s /etc/nginx/sites-available/sonamkumari.com /etc/nginx/sites-enabled/sonamkumari.com
+sudo ln -s /etc/nginx/sites-available/backend /etc/nginx/sites-enabled/backend
 ```
 - Check Configuration is Correct or Not
 ```sh
@@ -290,26 +204,31 @@ sudo service nginx restart
 - Restart Gunicorn (You need to restart everytime you make change in your project code)
 ```sh
 sudo systemctl daemon-reload
-sudo systemctl restart sonamkumari.com.gunicorn
+sudo systemctl restart backend.gunicorn
 ```
 
-- Create Database Tables
+- Create Database and User
 ```sh
-python manage.py makemigrations
-python manage.py migrate
+sudo -u postgres psql
+CREATE USER raj WITH PASSWORD 'YOUR_STRONG_PASSWORD';
+CREATE DATABASE sotenodb OWNER raj ENCODING 'UTF8' TEMPLATE template0;
+ALTER SCHEMA public OWNER TO raj;
+\q
 ```
-- Create Superuser
+- Verify TCP + password auth works (this is exactly how the app will connect):
 ```sh
-python manage.py createsuperuser
+PGPASSWORD='YOUR_STRONG_PASSWORD' psql -h 127.0.0.1 -U raj -d sotenodb -c "SELECT version();"
 ```
-- If needed Deactivate Virtual env
+- Run Alembic migrations on the Server
 ```sh
-deactivate
+cd ~/backend
+uv run alembic upgrade head
+
 ```
 - Restart Gunicorn (You may need to restart everytime you make change in your project code)
 ```sh
 sudo systemctl daemon-reload
-sudo systemctl restart sonamkumari.com.gunicorn
+sudo systemctl restart backend.gunicorn
 ```
 - Restart Nginx
 ```sh
@@ -323,140 +242,6 @@ git pull
 - Restart Gunicorn (You may need to restart everytime you make change in your project code)
 ```sh
 sudo systemctl daemon-reload
-sudo systemctl restart sonamkumari.com.gunicorn
+sudo systemctl restart backend.gunicorn
 ```
-
-##
-### How to Automate Django Deployment using Github Action
-- On Your Local Machine, Open Your Project using VS Code or any Editor
-- Create A Folder named .scripts inside your root project folder e.g. miniblog/.scripts
-- Inside .scripts folder Create A file with .sh extension e.g. miniblog/.scripts/deploy.sh
-- Write below script inside the created .sh file
-```sh
-#!/bin/bash
-set -e
-
-echo "Deployment started ..."
-
-# Pull the latest version of the app
-echo "Copying New changes...."
-git pull origin master
-echo "New changes copied to server !"
-
-# Activate Virtual Env
-#Syntax:- source virtual_env_name/bin/activate
-source mb/bin/activate
-echo "Virtual env 'mb' Activated !"
-
-echo "Clearing Cache..."
-python manage.py clean_pyc
-python manage.py clear_cache
-
-echo "Installing Dependencies..."
-pip install -r requirements.txt --no-input
-
-echo "Serving Static Files..."
-python manage.py collectstatic --noinput
-
-echo "Running Database migration..."
-python manage.py makemigrations
-python manage.py migrate
-
-# Deactivate Virtual Env
-deactivate
-echo "Virtual env 'mb' Deactivated !"
-
-echo "Reloading App..."
-#kill -HUP `ps -C gunicorn fch -o pid | head -n 1`
-ps aux |grep gunicorn |grep inner_project_folder_name | awk '{ print $2 }' |xargs kill -HUP
-
-echo "Deployment Finished !"
-```
-- Go inside .scripts Folder then Set File Permission for .sh File
-```sh
-git update-index --add --chmod=+x deploy.sh
-```
-- Create Directory Path named .github/workflows inside your root project folder e.g. miniblog/.github/workflows
-- Inside workflows folder Create A file with .yml extension e.g. miniblog/.github/workflows/deploy.yml
-- Write below script inside the created .yml file
-```sh
-name: Deploy
-
-# Trigger the workflow on push and
-# pull request events on the master branch
-on:
-  push:
-    branches: ["master"]
-  pull_request:
-    branches: ["master"]
-
-# Authenticate to the the server via ssh
-# and run our deployment script
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - name: Deploy to Server
-        uses: appleboy/ssh-action@master
-        with:
-          host: ${{ secrets.HOST }}
-          username: ${{ secrets.USERNAME }}
-          port: ${{ secrets.PORT }}
-          key: ${{ secrets.SSHKEY }}
-          script: "cd ~/project_folder_name && ./.scripts/deploy.sh"
-```
-- Go to Your Github Repo Click on Settings
-- Click on Secrets and Variables from the Sidebar then choose Actions
-- On Secret Tab, Click on New Repository Secret
-- Add Four Secrets HOST, PORT, USERNAME and SSHKEY as below
-```sh
-Name: HOST
-Secret: Your_Server_IP
-```
-```sh
-Name: PORT
-Secret: Your_Server_PORT
-```
-```sh
-Name: USERNAME
-Secret: Your_Server_User_Name
-```
-- You can get Server User Name by loging into your server via ssh then run below command
-```sh
-whoami
-```
-- Generate SSH Key for Github Action by Login into Remote Server then run below Command OR You can use old SSH Key But I am creating New one for Github Action
-```sh
-Syntax:- ssh-keygen -f key_path -t ed25519 -C "your_email@example.com"
-Example:- ssh-keygen -f /home/raj/.ssh/gitaction_ed25519 -t ed25519 -C "gitactionautodep"
-```
-- Open Newly Created Public SSH Keys then copy the key
-```sh
-cat ~/.ssh/gitaction_ed25519.pub
-```
-- Open authorized_keys File which is inside .ssh/authroized_keys then paste the copied key in a new line
-```sh
-cd .ssh
-nano authorized_keys
-```
-- Open Newly Created Private SSH Keys then copy the key, we will use this key to add New Repository Secret On Github Repo
-```sh
-cat ~/.ssh/gitaction_ed25519
-```
-```sh
-Name: SSHKEY
-Secret: Private_SSH_KEY_Generated_On_Server
-```
-- Commit and Push the change to Your Github Repo
-- Pull the changes from github to remote server just once this time
-```sh
-cd ~/project_folder_name
-git pull
-```
-- Your Deployment should become automate.
-- On Local Machine make some changes in Your Project then Commit and Push to Github Repo It will automatically deployed on Live Server
-- You can track your action from Github Actions Tab
-- If you get any File Permission error in the action then you have to change file permission accordingly.
-- All Done
 
