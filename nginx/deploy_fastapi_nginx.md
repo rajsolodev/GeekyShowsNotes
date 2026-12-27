@@ -122,10 +122,10 @@ cp .envexample .env
 cd ~/backend
 uv sync --frozen --no-dev
 ```
-- Install Gunicorn
+- Install Gunicorn and uvicorn worker
 ```sh
 cd ~/backend
-uv add gunicorn
+uv add gunicorn uvicorn-worker
 ```
 - Create System Service File for Gunicorn
 ```sh
