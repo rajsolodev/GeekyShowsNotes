@@ -106,7 +106,7 @@ exit
             IdentityFile ~/.ssh/backend_ed25519
             IdentitiesOnly yes
           ```
-          - Verify the Github Connection using your config ``` ssh -T git@backend ```
+        - Verify the Github Connection using your config ``` ssh -T git@backend ```
       - Clone Project from your github Repo using SSH Path It requires to setup SSH Key on Github
       ```sh
       Syntax:- git clone ssh_repo_path
@@ -246,6 +246,7 @@ sudo service nginx restart
 - Now you can make some changes in your project local development VS Code and Pull it on Remote Server (Only if you have used Github)
 - Pull the changes from github repo
 ```sh
+cd ~/backend
 git pull
 ```
 - Restart Gunicorn (You may need to restart everytime you make change in your project code)
@@ -253,4 +254,14 @@ git pull
 sudo systemctl daemon-reload
 sudo systemctl restart backend.gunicorn
 ```
+## Secure with HTTPS using Certbot
 
+- Install Certbot:
+```sh
+sudo apt install certbot python3-certbot-nginx
+```
+
+- Generate SSL certificates and auto-configure Nginx:
+```sh
+sudo certbot --nginx -d example.com -d www.example.com
+```
