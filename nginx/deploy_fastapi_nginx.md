@@ -86,7 +86,7 @@ exit
       ```
       - Open Public SSH Keys then copy the key
       ```sh
-      cat ~/.ssh/file_name.pub
+      cat ~/.ssh/backend.pub
       ```
       - Go to Your Github Repo
       - Click on Settings Tab
